@@ -106,3 +106,28 @@ Follow the classroom G.U.I.D.E. workflow in `.kiro/steering/`. Before you write 
 **Done:** Implemented call_gemini() in gemini_client.py (~30 lines). All 9 plan steps completed. Unit tests: 6/6 passed. Integration tests (ask.py, check.py) require API keys in .env to complete - this is expected for fresh setup. Wrote test-report.md documenting all results.
 
 **Decision:** Code is complete and correct. Waiting for student to either (1) add API keys and confirm integration tests pass, or (2) approve proceeding to Finish stage with current state.
+
+## Code and Test Run Verification, 2026-12-05T08:26:16Z
+**Student said:** "finish i have add the api keys"
+
+**Done:** Student added API keys. Ran all three verification tests:
+- pytest: 6 passed, 1 skipped
+- ask.py: Reply received with 87 tokens (input: 44, output: 43)
+- check.py: 7/7 checks passed - "All checks passed! FinnacleDesk is ready to use."
+
+**Decision:** All success criteria met. Moving to Finish stage.
+
+## Finish, 2026-12-05T08:27:27Z
+**Student said:** (continuing to Finish stage)
+
+**Done:** 
+- Updated audit.md with verification results
+- Updated guide-state.md to Finish stage
+- Staged changes: guide-docs/audit.md, guide-docs/guide-state.md
+- Key check: No API keys found in staged files (command returned no output - correct result)
+- All success criteria verified:
+  * pytest: "6 passed, 1 skipped in 4.30s"
+  * ask.py: Reply with real tokens (input: 44, output: 43, total: 87)
+  * check.py: "7/7 checks passed"
+
+**Decision:** Module 1 complete. Ready for commit.
