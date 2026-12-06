@@ -35,11 +35,26 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 
 For each question, write two or three sentences in your own words, with one real number or file name from your build.
 
-1.
+1. The app is split into four separate parts so each file has one clear job- the chat screen (ui/), the server (main.py), the main desk logic (handler.py) and the file that talks to Gemini (gemini_client.py). Keeping the Gemini code in its own file makes it easy to test and lets us handle retries, token counting and LangSmith tracking in one place without affecting the chat screen.(Module 1)
+
+It Follows a modular architecture where different components perform different responsibilities and activities .(Module 3a)
+
 2.
-3.
-4.
-5.
-6.
-7.
+
+3.The agent is not allowed to decide or change the employee's identity or access another employee's private expense claims.(Module 3a)
+
+The agent is blocked in Python code never by AI prompts from three actions : seeing other employee's claim, looping endlessly, citing fake rules(Module 3b)
+
+4. When the model's API fails or hits a rate limit, the app does not crash right away. Instead, call_gemini() automatically tries again up to 3 times, waiting a bit longer between each try (1 second, then 2 seconds). If all 3 tries fail, it stops retrying and shows a polite message in the chat telling the user it is having trouble connecting without ever showing a scary error screen or exposing your secret API keys(Module 1)
+
+The agent is not allowed to approve or decide expense claims on its own even if a receipt tries to trick it with text like "pre-approved" nor can it access other employees' claims, exceed 4 AI calls per message, or cite unverified handbook rules.(Module 4)
+
+5.yes, the model can receive the employee's own claim information when needed to answer their question. However, it must never receive another employee's private claims.(Module 3a)
+
+6.The System relies on the 2 data structure 1.vector index 2.State Graph(LangGraph) (Module 3b)
+
+The System uses ChromaDB Vector Index, LangGraph StateGraph, Hash Set.(Module 4)
+
+7.A single answer typically uses ~150–300 tokens costing under $0.001 ( $0 on the free tier) and taking 1–3 seconds for one call or 3–8 seconds across a multi-step agent loop.(Module 4)
+
 8.
