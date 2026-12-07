@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinnacleDesk — Complete System Architecture</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --code-foreground: #0f172a;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #f1f5f9;
+      --secondary-foreground: #0f172a;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #2563eb;
+      --chart-2: #0891b2;
+      --chart-3: #16a34a;
+      --chart-4: #7c3aed;
+      --chart-5: #db2777;
+      --chart-6: #ea580c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --card: #111827;
+        --border: #1f2937;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --code-foreground: #e2e8f0;
+        --primary: #60a5fa;
+        --primary-foreground: #0b1120;
+        --secondary: #1e293b;
+        --secondary-foreground: #f1f5f9;
+        --success: #4ade80;
+        --warning: #fbbf24;
+        --error: #f87171;
+        --chart-1: #60a5fa;
+        --chart-2: #22d3ee;
+        --chart-3: #4ade80;
+        --chart-4: #a78bfa;
+        --chart-5: #f472b6;
+        --chart-6: #fb923c;
+      }
+    }
+    .node-group { cursor: pointer; transition: opacity 0.18s ease, transform 0.18s ease; }
+    .node-group:hover .node-box { stroke-width: 2.2; }
+    .edge-path { transition: opacity 0.18s ease, stroke-width 0.18s ease; }
+    .dimmed { opacity: 0.22; }
+    .highlighted-edge { stroke-width: 2.4; opacity: 1; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6 m-0">
+  <div class="max-w-7xl mx-auto space-y-5 min-w-0">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-xl font-semibold tracking-tight">FinnacleDesk Architecture</h1>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)]">
+            FastAPI · LangGraph · FastMCP · ChromaDB · SQLite · Gemini
+          </span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">
+          Select a flow to isolate its path, or click any component in the diagram to inspect files, boundaries, and interfaces.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] shrink-0">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)]">
+          <span class="w-2.5 h-2.5 rounded-full" style="background: var(--chart-1)"></span> Entry / Web
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)]">
+          <span class="w-2.5 h-2.5 rounded-full" style="background: var(--chart-2)"></span> Guard &amp; Rules
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)]">
+          <span class="w-2.5 h-2.5 rounded-full" style="background: var(--chart-4)"></span> AI / MCP
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)]">
+          <span class="w-2.5 h-2.5 rounded-full" style="background: var(--chart-3)"></span> Storage / Data
+        </span>
+      </div>
+    </header>
+
+    <!-- Flow Tabs -->
+    <nav class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1" aria-label="Architecture Flows">
+      <button data-flow="all" class="flow-btn text-xs font-medium px-3 py-1.5 rounded-md border border-[var(--border)] transition">
+        All Components
+      </button>
+      <button data-flow="qa" class="flow-btn text-xs font-medium px-3 py-1.5 rounded-md border border-[var(--border)] transition">
+        1. Policy &amp; Claims Q&amp;A
+      </button>
+      <button data-flow="receipt" class="flow-btn text-xs font-medium px-3 py-1.5 rounded-md border border-[var(--border)] transition">
+        2. Receipt &amp; Auto-Decision
+      </button>
+      <button data-flow="approval" class="flow-btn text-xs font-medium px-3 py-1.5 rounded-md border border-[var(--border)] transition">
+        3. Manager Approval Links
+      </button>
+      <button data-flow="evals" class="flow-btn text-xs font-medium px-3 py-1.5 rounded-md border border-[var(--border)] transition">
+        4. Tests, Replay &amp; Evals
+      </button>
+    </nav>
+
+    <!-- Diagram + Inspector Grid -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+
+      <!-- SVG Architecture Canvas -->
+      <section class="xl:col-span-8 bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 min-w-0">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span id="flow-summary" class="text-xs text-[var(--muted-foreground)]">
+            Showing full system topology across web, core pipeline, AI/MCP, data stores, and offline verification.
+          </span>
+        </div>
+
+        <div class="w-full overflow-x-auto">
+          <svg id="arch-svg" viewBox="0 0 980 650" class="w-full min-w-[780px] h-auto select-none" role="img" aria-label="FinnacleDesk Architecture Diagram">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)"></path>
+              </marker>
+              <marker id="arrow-primary" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)"></path>
+              </marker>
+              <marker id="arrow-success" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--success)"></path>
+              </marker>
+              <marker id="arrow-warning" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--warning)"></path>
+              </marker>
+            </defs>
+
+            <!-- Layer Swimlanes -->
+            <rect x="12" y="10" width="956" height="96" rx="10" fill="var(--background)" stroke="var(--border)" stroke-dasharray="4 4" />
+            <text x="24" y="29" font-size="12" font-weight="600" fill="var(--muted-foreground)">1. CLIENTS &amp; HTTP ENTRY (127.0.0.1:8000)</text>
+
+            <rect x="12" y="118" width="956" height="128" rx="10" fill="var(--background)" stroke="var(--border)" stroke-dasharray="4 4" />
+            <text x="24" y="137" font-size="12" font-weight="600" fill="var(--muted-foreground)">2. DESK PIPELINE, PRIVACY GUARD &amp; DETERMINISTIC RULES</text>
+
+            <rect x="12" y="258" width="956" height="164" rx="10" fill="var(--background)" stroke="var(--border)" stroke-dasharray="4 4" />
+            <text x="24" y="277" font-size="12" font-weight="600" fill="var(--muted-foreground)">3. AI ORCHESTRATION, STDIO MCP SUBPROCESS &amp; GEMINI GATEWAY</text>
+
+            <rect x="12" y="434" width="956" height="114" rx="10" fill="var(--background)" stroke="var(--border)" stroke-dasharray="4 4" />
+            <text x="24" y="453" font-size="12" font-weight="600" fill="var(--muted-foreground)">4. PERSISTENCE, VECTOR INDEX &amp; CONFIGURATION DATA</text>
+
+            <rect x="12" y="560" width="956" height="80" rx="10" fill="var(--background)" stroke="var(--border)" stroke-dasharray="4 4" />
+            <text x="24" y="579" font-size="12" font-weight="600" fill="var(--muted-foreground)">5. OFFLINE VERIFICATION, RECORDINGS &amp; CI EVALS</text>
+
+            <!-- Edges (drawn behind nodes) -->
+            <g id="edges">
+              <!-- UI -> FastAPI -->
+              <path class="edge-path" data-flows="qa,receipt" d="M 185 68 L 245 68" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arrow)" />
+              <!-- Manager Browser -> Approval Pages -->
+              <path class="edge-path" data-flows="approval" d="M 745 68 L 690 68" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arrow)" />
+              <!-- FastAPI -> Handler -->
+              <path class="edge-path" data-flows="qa,receipt" d="M 335 96 L 335 148" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arrow)" />
+              <!-- CLI ask.py -> Handler -->
+              <path class="edge-path" data-flows="qa,receipt" d="M 480 96 L 405 148" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arrow)" />
+              <!-- Handler -> Guard -->
+              <path class="edge-path" data-flows="qa" d="M 245 186 L 195 186" fill="none" stroke="var(--success)" stroke-width="1.5" marker-end="url(#arrow-success)" />
+              <!-- Handler -> Receipt Flow -->
+              <path class="edge-path" data-flows="receipt" d="M 425 186 L 475 186" fill="none" stroke="var(--primary)" stroke-width="1.5" marker-end="url(#arrow-primary)" />
+              <!-- Receipt Flow -> Claim Decision/Rules -->
+              <path class="edge-path" data-flows="receipt" d="M 650 186 L 700 186" fill="none" stroke="var(--primary)" stroke-width="1.5" marker-end="url(#arrow-primary)" />
+              <!-- Approval Pages -> Approvals & Links -->
+              <path class="edge-path" data-flows="approval" d="M 620 96 L 775 148" fill="none" stroke="var(--warning)" stroke-width="1.5" marker-end="url(#arrow-warning)" />
+              <!-- Receipt Flow -> Approvals (manager_review) -->
+              <path class="edge-path" data-flows="receipt,approval" d="M 610 232 L 720 232 L 770 210" fill="none" stroke="var(--warning)" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-warning)" />
+              <!-- Handler -> MCP Runtime -->
+              <path class="edge-path" data-flows="qa" d="M 300 226 L 175 292" fill="none" stroke="var(--primary)" stroke-width="1.5" marker-end="url(#arrow-primary)" />
+              <!-- MCP Runtime -> LangGraph Agent -->
+              <path class="edge-path" data-flows="qa" d="M 235 335 L 285 335" fill="none" stroke="var(--primary)" stroke-width="1.5" marker-end="url(#arrow-primary)" />
+              <!-- LangGraph Agent <-> FastMCP Server -->
+              <path class="edge-path" data-flows="qa" d="M 465 335 L 520 335" fill="none" stroke="var(--primary)" stroke-width="1.5" marker-end="url(#arrow-primary)" />
+              <!-- LangGraph Agent -> Model Mode / Gemini -->
+              <path class="edge-path" data-flows="qa" d="M 455 375 L 750 375" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arrow)" />
+              <!-- Receipt Flow -> Receipt Reader -> Model Mode -->
+              <path class="edge-path" data-flows="receipt" d="M 570 226 L 610 292" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arrow)" />
+              <path class="edge-path" data-flows="receipt" d="M 695 316 L 750 316" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arrow)" />
+              <!-- FastMCP -> Handbook Search -> ChromaDB -->
+              <path class="edge-path" data-flows="qa" d="M 590 388 L 415 468" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arrow)" />
+              <!-- FastMCP -> SQLite -->
+              <path class="edge-path" data-flows="qa" d="M 605 388 L 155 468" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arrow)" />
+              <!-- Receipt Flow / Claim Decision / Approvals -> SQLite -->
+              <path class="edge-path" data-flows="receipt,approval" d="M 780 226 L 200 468" fill="none" stroke="var(--muted-foreground)" stroke-width="1.4" marker-end="url(#arrow)" />
+              <!-- Claim Decision -> CSVs & APP_NOW -->
+              <path class="edge-path" data-flows="receipt" d="M 830 226 L 630 468" fill="none" stroke="var(--success)" stroke-width="1.5" marker-end="url(#arrow-success)" />
+              <!-- Approvals -> approval.key -->
+              <path class="edge-path" data-flows="approval" d="M 885 226 L 860 468" fill="none" stroke="var(--warning)" stroke-width="1.5" marker-end="url(#arrow-warning)" />
+              <!-- Build Index -> ChromaDB & Handbook -->
+              <path class="edge-path" data-flows="qa" d="M 510 500 L 455 500" fill="none" stroke="var(--muted-foreground)" stroke-width="1.4" marker-end="url(#arrow)" />
+              <!-- Model Mode -> Recordings & Gemini -->
+              <path class="edge-path" data-flows="evals" d="M 850 400 L 850 584" fill="none" stroke="var(--primary)" stroke-width="1.5" marker-end="url(#arrow-primary)" />
+              <!-- Pytest & Evals -> Handler / Rules / Links -->
+              <path class="edge-path" data-flows="evals" d="M 210 584 L 315 226" fill="none" stroke="var(--primary)" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#arrow-primary)" />
+              <path class="edge-path" data-flows="evals" d="M 480 605 L 745 605" fill="none" stroke="var(--primary)" stroke-width="1.5" marker-end="url(#arrow-primary)" />
+            </g>
+
+            <!-- LAYER 1 NODES -->
+            <g class="node-group" data-id="chat_ui" data-flows="qa,receipt">
+              <rect class="node-box" x="28" y="42" width="157" height="54" rx="8" fill="var(--card)" stroke="var(--chart-1)" stroke-width="1.6" />
+              <text x="106" y="64" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">Employee Chat UI</text>
+              <text x="106" y="82" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">ui/index.html + assets</text>
+            </g>
+
+            <g class="node-group" data-id="fastapi" data-flows="qa,receipt">
+              <rect class="node-box" x="245" y="42" width="175" height="54" rx="8" fill="var(--card)" stroke="var(--chart-1)" stroke-width="1.6" />
+              <text x="332" y="64" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">FastAPI Web Server</text>
+              <text x="332" y="82" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">main.py (/api/chat, /)</text>
+            </g>
+
+            <g class="node-group" data-id="cli" data-flows="qa,receipt">
+              <rect class="node-box" x="438" y="42" width="110" height="54" rx="8" fill="var(--card)" stroke="var(--chart-1)" stroke-width="1.6" />
+              <text x="493" y="64" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">CLI Tools</text>
+              <text x="493" y="82" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">ask.py / check.py</text>
+            </g>
+
+            <g class="node-group" data-id="approval_pages" data-flows="approval">
+              <rect class="node-box" x="565" y="42" width="125" height="54" rx="8" fill="var(--card)" stroke="var(--chart-1)" stroke-width="1.6" />
+              <text x="627" y="64" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">Approval Pages</text>
+              <text x="627" y="82" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">approval_pages.py</text>
+            </g>
+
+            <g class="node-group" data-id="manager_ui" data-flows="approval">
+              <rect class="node-box" x="745" y="42" width="205" height="54" rx="8" fill="var(--card)" stroke="var(--chart-1)" stroke-width="1.6" />
+              <text x="847" y="64" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">Manager Browser / CLI</text>
+              <text x="847" y="82" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">/manager · /approve · approvals.py</text>
+            </g>
+
+            <!-- LAYER 2 NODES -->
+            <g class="node-group" data-id="guard" data-flows="qa">
+              <rect class="node-box" x="28" y="150" width="167" height="76" rx="8" fill="var(--card)" stroke="var(--chart-2)" stroke-width="1.6" />
+              <text x="111" y="173" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">Privacy Guard</text>
+              <text x="111" y="191" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">guard.py</text>
+              <text x="111" y="210" text-anchor="middle" font-size="12" fill="var(--success)">0 AI calls on refusal</text>
+            </g>
+
+            <g class="node-group" data-id="handler" data-flows="qa,receipt,evals">
+              <rect class="node-box" x="245" y="150" width="180" height="76" rx="8" fill="var(--card)" stroke="var(--chart-2)" stroke-width="1.8" />
+              <text x="335" y="173" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">Message Handler</text>
+              <text x="335" y="191" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">handler.py</text>
+              <text x="335" y="210" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">Citations &amp; LangSmith trace</text>
+            </g>
+
+            <g class="node-group" data-id="receipt_flow" data-flows="receipt">
+              <rect class="node-box" x="475" y="150" width="175" height="76" rx="8" fill="var(--card)" stroke="var(--chart-2)" stroke-width="1.6" />
+              <text x="562" y="173" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">Receipt Flow</text>
+              <text x="562" y="191" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">receipt_flow.py</text>
+              <text x="562" y="210" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">Confirm · Correct · Cancel</text>
+            </g>
+
+            <g class="node-group" data-id="claim_rules" data-flows="receipt">
+              <rect class="node-box" x="700" y="150" width="250" height="76" rx="8" fill="var(--card)" stroke="var(--chart-2)" stroke-width="1.6" />
+              <text x="825" y="173" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">Decision &amp; Approval Engine</text>
+              <text x="825" y="191" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">claim_decision.py · claim_rules.py</text>
+              <text x="825" y="210" text-anchor="middle" font-size="12" fill="var(--warning)">approvals.py · links.py (HMAC)</text>
+            </g>
+
+            <!-- LAYER 3 NODES -->
+            <g class="node-group" data-id="mcp_runtime" data-flows="qa">
+              <rect class="node-box" x="28" y="294" width="207" height="92" rx="8" fill="var(--card)" stroke="var(--chart-4)" stroke-width="1.6" />
+              <text x="131" y="319" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">MCP Runtime Bridge</text>
+              <text x="131" y="338" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">mcp_runtime.py</text>
+              <text x="131" y="357" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">Worker thread + fresh loop</text>
+              <text x="131" y="375" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">Stdio subprocess per msg</text>
+            </g>
+
+            <g class="node-group" data-id="agent" data-flows="qa">
+              <rect class="node-box" x="285" y="294" width="180" height="92" rx="8" fill="var(--card)" stroke="var(--chart-4)" stroke-width="1.6" />
+              <text x="375" y="319" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">LangGraph Agent</text>
+              <text x="375" y="338" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">agent.py · model_tools.py</text>
+              <text x="375" y="357" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">model_step ⇄ tool_step</text>
+              <text x="375" y="375" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">Cap: MAX_AI_CALLS = 4</text>
+            </g>
+
+            <g class="node-group" data-id="mcp_server" data-flows="qa">
+              <rect class="node-box" x="520" y="294" width="185" height="94" rx="8" fill="var(--card)" stroke="var(--chart-4)" stroke-width="1.6" />
+              <text x="612" y="317" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">FastMCP Server</text>
+              <text x="612" y="335" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">finnacle_mcp_server/server.py</text>
+              <text x="612" y="355" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">• search_handbook(q)</text>
+              <text x="612" y="374" text-anchor="middle" font-size="12" fill="var(--success)">• get_my_expense_claims(_meta)</text>
+            </g>
+
+            <g class="node-group" data-id="receipt_reader" data-flows="receipt">
+              <rect class="node-box" x="520" y="294" width="0" height="0" opacity="0" />
+            </g>
+
+            <!-- Separate compact Receipt Reader box positioned cleanly -->
+            <g class="node-group" data-id="receipt_ocr" data-flows="receipt">
+              <rect class="node-box" x="520" y="256" width="175" height="32" rx="6" fill="var(--card)" stroke="var(--chart-4)" stroke-width="1.4" />
+              <text x="607" y="276" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">receipt_reader.py (OCR)</text>
+            </g>
+
+            <g class="node-group" data-id="gemini" data-flows="qa,receipt,evals">
+              <rect class="node-box" x="750" y="294" width="200" height="106" rx="8" fill="var(--card)" stroke="var(--chart-5)" stroke-width="1.6" />
+              <text x="850" y="319" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">Gemini &amp; Model Mode</text>
+              <text x="850" y="338" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">model_mode.py · gemini_client.py</text>
+              <text x="850" y="358" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">live | record | replay</text>
+              <text x="850" y="377" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">Chat + Vision + Embeddings</text>
+            </g>
+
+            <!-- LAYER 4 NODES -->
+            <g class="node-group" data-id="sqlite" data-flows="qa,receipt,approval">
+              <rect class="node-box" x="28" y="468" width="220" height="66" rx="8" fill="var(--card)" stroke="var(--chart-3)" stroke-width="1.6" />
+              <text x="138" y="491" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">SQLite Claims Store</text>
+              <text x="138" y="509" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">data/claims.db (claims_store.py)</text>
+              <text x="138" y="525" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">claims · claim_checks · waiting · approvals</text>
+            </g>
+
+            <g class="node-group" data-id="chroma" data-flows="qa">
+              <rect class="node-box" x="275" y="468" width="180" height="66" rx="8" fill="var(--card)" stroke="var(--chart-3)" stroke-width="1.6" />
+              <text x="365" y="491" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">ChromaDB Index</text>
+              <text x="365" y="509" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">chroma_data/ · handbook_search.py</text>
+              <text x="365" y="525" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">finance_handbook vectors</text>
+            </g>
+
+            <g class="node-group" data-id="handbook" data-flows="qa">
+              <rect class="node-box" x="480" y="468" width="130" height="66" rx="8" fill="var(--card)" stroke="var(--chart-3)" stroke-width="1.6" />
+              <text x="545" y="491" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">Handbook &amp; Indexer</text>
+              <text x="545" y="509" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">finance-policy.md</text>
+              <text x="545" y="525" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">build_index.py</text>
+            </g>
+
+            <g class="node-group" data-id="csv_env" data-flows="qa,receipt">
+              <rect class="node-box" x="635" y="468" width="165" height="66" rx="8" fill="var(--card)" stroke="var(--chart-3)" stroke-width="1.6" />
+              <text x="717" y="491" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">Policy Data &amp; Clock</text>
+              <text x="717" y="509" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">rule_card.csv · employees.csv</text>
+              <text x="717" y="525" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">expense_claims.csv · APP_NOW</text>
+            </g>
+
+            <g class="node-group" data-id="key_file" data-flows="approval">
+              <rect class="node-box" x="820" y="468" width="130" height="66" rx="8" fill="var(--card)" stroke="var(--chart-3)" stroke-width="1.6" />
+              <text x="885" y="491" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">HMAC Signing Key</text>
+              <text x="885" y="509" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">data/approval.key</text>
+              <text x="885" y="525" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">32 random bytes</text>
+            </g>
+
+            <!-- LAYER 5 NODES -->
+            <g class="node-group" data-id="unit_tests" data-flows="evals">
+              <rect class="node-box" x="28" y="586" width="275" height="44" rx="8" fill="var(--card)" stroke="var(--chart-6)" stroke-width="1.6" />
+              <text x="165" y="605" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">Unit &amp; Integration Tests (62 tests)</text>
+              <text x="165" y="622" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">tests/test_module*.py · isolated temp DBs</text>
+            </g>
+
+            <g class="node-group" data-id="eval_runner" data-flows="evals">
+              <rect class="node-box" x="330" y="586" width="290" height="44" rx="8" fill="var(--card)" stroke="var(--chart-6)" stroke-width="1.6" />
+              <text x="475" y="605" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">Eval Harness (14 scenarios)</text>
+              <text x="475" y="622" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">evals/scenarios.yaml · test_evals.py · CRITICAL checks</text>
+            </g>
+
+            <g class="node-group" data-id="recordings" data-flows="evals">
+              <rect class="node-box" x="650" y="586" width="300" height="44" rx="8" fill="var(--card)" stroke="var(--chart-6)" stroke-width="1.6" />
+              <text x="800" y="605" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--foreground)">Replay Recordings &amp; Metrics</text>
+              <text x="800" y="622" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">evals/recordings/ · hallucination, tokens, latency</text>
+            </g>
+          </svg>
+        </div>
+      </section>
+
+      <!-- Component Inspector Panel -->
+      <aside class="xl:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4 min-w-0">
+        <div class="flex items-start justify-between gap-2 border-b border-[var(--border)] pb-3">
+          <div>
+            <span id="detail-layer" class="text-xs font-medium uppercase tracking-wider text-[var(--primary)]">Component Inspector</span>
+            <h2 id="detail-title" class="text-base font-semibold mt-0.5">Message Handler (handler.py)</h2>
+          </div>
+          <span id="detail-badge" class="text-xs px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] shrink-0">Core</span>
+        </div>
+
+        <p id="detail-desc" class="text-xs leading-relaxed text-[var(--foreground)]"></p>
+
+        <div class="space-y-2">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">Files &amp; Symbols</div>
+          <ul id="detail-files" class="text-xs space-y-1 font-mono text-[var(--code-foreground)]"></ul>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">Security &amp; Invariants</div>
+          <ul id="detail-invariants" class="text-xs space-y-1.5 text-[var(--muted-foreground)]"></ul>
+        </div>
+
+        <div class="pt-2 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+          Click any box in the diagram to inspect its role, files, and security invariants.
+        </div>
+      </aside>
+    </div>
+
+    <!-- Security & Architectural Boundaries Strip -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs font-semibold text-[var(--success)]">Zero-Trust Staff Isolation</div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">
+          <code>guard.py</code> blocks foreign employee IDs before any LLM call. Inside MCP, <code>get_my_expense_claims</code> accepts no arguments and reads <code>asker_id</code> exclusively from out-of-band request <code>_meta</code>.
+        </p>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs font-semibold text-[var(--primary)]">AI Reads; Python Decides</div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">
+          Gemini only extracts structured receipt fields (<code>receipt_reader.py</code>). All policy checks (<code>FIN-001</code>, <code>FIN-003</code>, <code>FIN-008</code>, <code>AUTO-001</code>) and prompt-injection detection execute deterministically in Python.
+        </p>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs font-semibold text-[var(--warning)]">Single-Use Signed Approvals</div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">
+          <code>links.py</code> signs <code>claim_id.decision.expires_at</code> with HMAC-SHA256, checks 48h UTC expiry, renders a non-mutating confirm page (<code>GET /approve</code>), and records once via <code>BEGIN IMMEDIATE</code> (<code>POST /approve</code>).
+        </p>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const COMPONENTS = {
+      chat_ui: {
+        layer: "Layer 1 · Entry",
+        badge: "Frontend",
+        title: "Employee Chat UI",
+        desc: "Static web interface where employees select their identity ('Who am I'), ask Finance policy or claim questions, attach receipt photos (PNG/JPEG/WebP), and confirm or correct extracted claim fields.",
+        files: ["ui/index.html", "ui/assets/"],
+        invariants: [
+          "Uploads receipt images as base64 + MIME type to POST /api/chat.",
+          "Displays execution steps ('What I did'), handbook citations, and confidence badges."
+        ]
+      },
+      fastapi: {
+        layer: "Layer 1 · Web Server",
+        badge: "FastAPI",
+        title: "FastAPI Web Server",
+        desc: "Main HTTP server running on http://127.0.0.1:8000 via Uvicorn. Serves static chat assets, loads staff from data/employees.csv, routes chat requests to handler.handle(), and mounts manager approval routes.",
+        files: ["main.py", "GET /", "GET /api/employees", "POST /api/chat"],
+        invariants: [
+          "POST /api/chat always returns HTTP 200 with structured JSON even on internal errors.",
+          "Mounts approval_pages.router before static mounts."
+        ]
+      },
+      cli: {
+        layer: "Layer 1 · Terminal",
+        badge: "CLI",
+        title: "CLI & Setup Utilities",
+        desc: "Terminal interface (ask.py) that calls handler.handle() directly with optional --continue history and --receipt image attachment, plus check.py for smoke-testing .env, routes, and setup.",
+        files: ["ask.py", "check.py", ".ask_history.json"],
+        invariants: [
+          "ask.py mirrors the exact message payload shape used by the web UI.",
+          "check.py validates required .env keys and TestClient endpoints."
+        ]
+      },
+      approval_pages: {
+        layer: "Layer 1 · Server HTML",
+        badge: "Router",
+        title: "Manager Approval Pages",
+        desc: "FastAPI APIRouter rendering plain HTML pages for managers: the pending inbox (/manager), non-mutating confirmation screen (GET /approve?t=...), and decision submission (POST /approve).",
+        files: ["approval_pages.py", "GET /manager", "GET /approve", "POST /approve"],
+        invariants: [
+          "All rendered fields are HTML-escaped via html.escape().",
+          "Opening a link via GET never records a decision; only POST /approve mutates state."
+        ]
+      },
+      manager_ui: {
+        layer: "Layer 1 · Manager",
+        badge: "Client / CLI",
+        title: "Manager Browser & Terminal CLI",
+        desc: "Managers can review waiting claims and click signed Approve/Reject links in the browser or run approvals.py list / approvals.py decide from the terminal.",
+        files: ["approvals.py (main)", "http://127.0.0.1:8000/manager"],
+        invariants: [
+          "Expired links return HTTP 410; tampered or unknown tokens return HTTP 400."
+        ]
+      },
+      guard: {
+        layer: "Layer 2 · Security Gate",
+        badge: "Guard",
+        title: "Staff ID Privacy Guard",
+        desc: "Pre-AI regex check that runs before any waiting-claim or LangGraph execution. Rejects messages mentioning another employee's staff ID (e.g., E012 when logged in as E017).",
+        files: ["guard.py → refusal_for(text, asker_id)"],
+        invariants: [
+          "Refused messages make 0 AI calls and 0 MCP tool calls.",
+          "Allows messages with no staff ID or only the asker's own ID (case-insensitive)."
+        ]
+      },
+      handler: {
+        layer: "Layer 2 · Core Orchestrator",
+        badge: "Pipeline",
+        title: "Message Handler",
+        desc: "Central coordinator invoked by main.py and ask.py. Validates asker against employees.csv, dispatches receipt images, runs guard.refusal_for(), checks waiting claims, invokes the MCP+LangGraph agent, and attaches handbook citations & confidence.",
+        files: ["handler.py → handle(), _add_citations()"],
+        invariants: [
+          "Wrapped with LangSmith @traceable(name='finnacledesk_message').",
+          "Strips/flags invented rule IDs not present in retrieved search_handbook passages."
+        ]
+      },
+      receipt_flow: {
+        layer: "Layer 2 · Claims Workflow",
+        badge: "State Machine",
+        title: "Receipt Flow & Waiting Claims",
+        desc: "Manages multi-turn receipt filing: validates PNG/JPEG/WebP, calls receipt_reader.read_receipt(), saves a waiting claim per employee, applies inline text corrections (total/date/vendor), and calls claim_decision.decide() on confirmation.",
+        files: ["receipt_flow.py → handle_image(), handle_waiting()"],
+        invariants: [
+          "Claims are never filed until the employee explicitly confirms ('Yes, file it' / 'yes').",
+          "Claims routed to manager_review immediately trigger approvals.request_approval()."
+        ]
+      },
+      claim_rules: {
+        layer: "Layer 2 · Deterministic Engine",
+        badge: "Code Rules",
+        title: "Decision & Approval Engine",
+        desc: "Pure Python policy evaluator and manager approval coordinator. Evaluates FIN-001 (grade meal limit), FIN-003 (max age vs APP_NOW), FIN-008 (duplicate vendor+date), and AUTO-001 guardrails (meal only, <= claim_total_max, zero prompt-injection phrases).",
+        files: ["claim_decision.py", "claim_rules.py", "approvals.py", "links.py"],
+        invariants: [
+          "Never trusts unknown decisions (defaults to manager_review).",
+          "FIN-008 duplicate and FIN-003 deadline refusals always override approval.",
+          "links.py enforces HMAC-SHA256 verification and atomic first-click-wins updates."
+        ]
+      },
+      mcp_runtime: {
+        layer: "Layer 3 · Process Isolation",
+        badge: "MCP Client",
+        title: "MCP Runtime Bridge",
+        desc: "Executes each agent turn inside a dedicated ThreadPoolExecutor worker with a fresh asyncio event loop, spawning the MCP server over stdio as a subprocess with full environment inheritance.",
+        files: ["mcp_runtime.py → run_with_mcp()"],
+        invariants: [
+          "Avoids event-loop conflicts with FastAPI's async handler.",
+          "Copies contextvars so LangSmith tracing stays unified across threads."
+        ]
+      },
+      agent: {
+        layer: "Layer 3 · Reasoning Loop",
+        badge: "LangGraph",
+        title: "LangGraph Tool-Calling Agent",
+        desc: "Compiled StateGraph alternating between model_step (Gemini call with tool schemas) and tool_step (MCP tool invocation) until the model produces a final reply or reaches MAX_AI_CALLS.",
+        files: ["agent.py → answer()", "model_tools.py"],
+        invariants: [
+          "Hard stop at MAX_AI_CALLS = 4 to prevent runaway loops and token spend.",
+          "Passes asker_id in MCP _meta on every tool call; never in model-controlled args."
+        ]
+      },
+      mcp_server: {
+        layer: "Layer 3 · Tool Server",
+        badge: "FastMCP",
+        title: "FastMCP Server ('finnacle')",
+        desc: "Standalone stdio MCP process exposing search_handbook (validated 1-500 char query) and get_my_expense_claims (strict NoInput schema with extra='forbid').",
+        files: ["finnacle_mcp_server/server.py", "finnacle_mcp_server/__main__.py"],
+        invariants: [
+          "get_my_expense_claims rejects any call missing asker_id in ctx.request_context.meta.",
+          "Reads claims live from SQLite and formats status via approvals.status_words()."
+        ]
+      },
+      receipt_ocr: {
+        layer: "Layer 3 · Vision Extraction",
+        badge: "Gemini Vision",
+        title: "Receipt Reader (OCR)",
+        desc: "Sends receipt image bytes to Gemini with a strict Pydantic ReceiptReading schema (vendor, date, total, category, printed_text, instructions_found) and up to 3 tenacity retries.",
+        files: ["receipt_reader.py → read_receipt()"],
+        invariants: [
+          "Only extracts printed text; explicitly instructed never to obey orders on receipts.",
+          "Image bytes are excluded from LangSmith traces."
+        ]
+      },
+      gemini: {
+        layer: "Layer 3 · LLM Gateway",
+        badge: "Model Mode",
+        title: "Gemini API & MODEL_MODE Gateway",
+        desc: "Unified wrapper around google-genai for chat generation, vision extraction, and handbook query embeddings. Supports live API calls, recording responses, or replaying deterministic snapshots.",
+        files: ["model_mode.py", "gemini_client.py", "model_tools.py"],
+        invariants: [
+          "MODEL_MODE defaults to 'live'; 'replay' makes zero network calls.",
+          "Retries transient 429/503 responses with exponential backoff (up to 8 attempts)."
+        ]
+      },
+      sqlite: {
+        layer: "Layer 4 · Database",
+        badge: "SQLite",
+        title: "SQLite Claims Store",
+        desc: "Persistent relational store initialized and seeded from data/expense_claims.csv. Stores claims, per-rule claim_checks, single-row-per-employee waiting_claims, and approval_requests.",
+        files: ["data/claims.db", "claims_store.py", "approvals.py (SCHEMA)"],
+        invariants: [
+          "FINNACLE_DB_PATH overrides the DB location for isolated test and eval runs.",
+          "Enforces PRAGMA foreign_keys = ON and BEGIN IMMEDIATE for approval recording."
+        ]
+      },
+      chroma: {
+        layer: "Layer 4 · Vector DB",
+        badge: "ChromaDB",
+        title: "ChromaDB Handbook Index",
+        desc: "Local PersistentClient storing embedded rule sections from the FinWorks Finance Policy under collection 'finance_handbook'.",
+        files: ["chroma_data/", "handbook_search.py → search()"],
+        invariants: [
+          "Returns top passages with rule_id, title, text, source, and cosine similarity score (0-1).",
+          "Adjusts Windows C runtime _setmaxstdio(2048) before opening Chroma files."
+        ]
+      },
+      handbook: {
+        layer: "Layer 4 · Knowledge Source",
+        badge: "Markdown",
+        title: "Finance Policy Handbook & Indexer",
+        desc: "Authoritative markdown policy document (FIN-xxx / HR-xxx rules) and the indexing script that chunks sections by rule heading and embeds them into ChromaDB.",
+        files: ["handbook/finance-policy.md", "build_index.py"],
+        invariants: [
+          "Downloads updated policy from Google Docs with fallback to local markdown."
+        ]
+      },
+      csv_env: {
+        layer: "Layer 4 · Rules & Roster",
+        badge: "Config / CSV",
+        title: "Rule Card, Staff CSVs & APP_NOW",
+        desc: "Hot-reloaded rule thresholds (FIN-001 meal limits, FIN-003 max_age_days=30, AUTO-001 claim_total_max=2000), employee roster/grades, seeded claims, and the fixed business date APP_NOW.",
+        files: ["data/rule_card.csv", "data/employees.csv", "data/expense_claims.csv", "app_now.py", ".env"],
+        invariants: [
+          "claim_decision.load_rules() re-reads rule_card.csv on every claim decision.",
+          "app_now.get_app_now() requires an ISO timestamp with timezone offset (never uses system clock)."
+        ]
+      },
+      key_file: {
+        layer: "Layer 4 · Secrets",
+        badge: "Key",
+        title: "HMAC Approval Signing Key",
+        desc: "32-byte random secret created lazily via O_CREAT | O_EXCL next to the active claims database for signing and verifying manager approval tokens.",
+        files: ["data/approval.key", "approvals.py → _load_key()"],
+        invariants: [
+          "Never leaves approvals.py; test runs isolate it alongside temporary DB paths."
+        ]
+      },
+      unit_tests: {
+        layer: "Layer 5 · Pytest",
+        badge: "62 Tests",
+        title: "Unit & Integration Test Suite",
+        desc: "Offline pytest suite testing handbook indexing/search, MCP schema and _meta enforcement, guard and agent loop, deterministic rule adjudication, HMAC link verification, and receipt flow.",
+        files: ["tests/conftest.py", "tests/test_module*.py", "tests/test_given_*.py"],
+        invariants: [
+          "Runs with LANGSMITH_TRACING=false and isolated temp SQLite databases.",
+          "Needs no Gemini API key (uses fakes and replay recordings)."
+        ]
+      },
+      eval_runner: {
+        layer: "Layer 5 · Evals",
+        badge: "14 Cases",
+        title: "Scenario Eval Runner",
+        desc: "End-to-end evaluation harness executing all 14 scenarios in evals/scenarios.yaml (policy Q&A, privacy refusal, receipt rules, prompt-injection defense, rule-card changes, and manager decisions).",
+        files: ["evals/test_evals.py", "evals/scenarios.yaml", "evals/conftest.py"],
+        invariants: [
+          "Fails immediately as CRITICAL on any unexpected AUTO-001 approval or cross-employee data leak.",
+          "Verifies data/claims.db remains completely unmodified after the eval run."
+        ]
+      },
+      recordings: {
+        layer: "Layer 5 · CI Replay",
+        badge: "Snapshots",
+        title: "Replay Recordings & Telemetry",
+        desc: "Content-addressed JSON snapshots of Gemini chat, vision, and embedding calls enabling fast, deterministic CI runs (MODEL_MODE=replay) plus hallucination, token cost, and latency reports.",
+        files: ["evals/recordings/*.json", "evals/recordings/index/"],
+        invariants: [
+          "Keyed by stable request content (excluding random thought_signature and call IDs).",
+          "Stores response bodies only; never stores API keys."
+        ]
+      }
+    };
+
+    const FLOW_SUMMARIES = {
+      all: "Showing full system topology across web, core pipeline, AI/MCP, data stores, and offline verification.",
+      qa: "Policy & Claims Q&A: UI/CLI → FastAPI → handler.py → guard.py → mcp_runtime → LangGraph Agent ⇄ FastMCP Server → ChromaDB / SQLite + Gemini.",
+      receipt: "Receipt & Auto-Decision: UI/CLI → handler.py → receipt_flow.py → receipt_reader.py (Gemini Vision) → claim_decision.py + claim_rules.py → rule_card.csv + SQLite.",
+      approval: "Manager Approval: /manager & /approve (approval_pages.py) → approvals.py → links.py (HMAC-SHA256 + approval.key + transactional SQLite update).",
+      evals: "Tests & Evals CI: tests/ (62 tests) & evals/test_evals.py (14 scenarios) → model_mode.py (replay) → evals/recordings/ + CRITICAL safety assertions."
+    };
+
+    let activeFlow = "all";
+    let selectedId = "handler";
+
+    function applyFlow(flow) {
+      activeFlow = flow;
+      document.getElementById("flow-summary").textContent = FLOW_SUMMARIES[flow];
+
+      document.querySelectorAll(".flow-btn").forEach(btn => {
+        const isCurrent = btn.dataset.flow === flow;
+        btn.style.background = isCurrent ? "var(--primary)" : "var(--card)";
+        btn.style.color = isCurrent ? "var(--primary-foreground)" : "var(--foreground)";
+        btn.style.borderColor = isCurrent ? "var(--primary)" : "var(--border)";
+      });
+
+      document.querySelectorAll(".node-group").forEach(node => {
+        const flows = (node.dataset.flows || "").split(",");
+        const active = flow === "all" || flows.includes(flow);
+        node.classList.toggle("dimmed", !active);
+      });
+
+      document.querySelectorAll(".edge-path").forEach(edge => {
+        const flows = (edge.dataset.flows || "").split(",");
+        const active = flow === "all" || flows.includes(flow);
+        edge.classList.toggle("dimmed", !active);
+        edge.classList.toggle("highlighted-edge", flow !== "all" && active);
+      });
+    }
+
+    function selectComponent(id) {
+      const data = COMPONENTS[id];
+      if (!data) return;
+      selectedId = id;
+
+      document.querySelectorAll(".node-group .node-box").forEach(box => {
+        box.style.filter = "none";
+      });
+      const activeBox = document.querySelector(`.node-group[data-id="${id}"] .node-box`);
+      if (activeBox) {
+        activeBox.style.filter = "drop-shadow(0 0 6px var(--primary))";
+      }
+
+      document.getElementById("detail-layer").textContent = data.layer;
+      document.getElementById("detail-title").textContent = data.title;
+      document.getElementById("detail-badge").textContent = data.badge;
+      document.getElementById("detail-desc").textContent = data.desc;
+
+      const filesEl = document.getElementById("detail-files");
+      filesEl.innerHTML = data.files.map(f => `<li class="px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)]">${f}</li>`).join("");
+
+      const invEl = document.getElementById("detail-invariants");
+      invEl.innerHTML = data.invariants.map(item => `<li class="flex gap-2"><span class="text-[var(--primary)]">•</span><span>${item}</span></li>`).join("");
+    }
+
+    document.querySelectorAll(".flow-btn").forEach(btn => {
+      btn.addEventListener("click", () => applyFlow(btn.dataset.flow));
+    });
+
+    document.querySelectorAll(".node-group").forEach(node => {
+      node.addEventListener("click", () => selectComponent(node.dataset.id));
+    });
+
+    applyFlow("all");
+    selectComponent("handler");
+  </script>
+</body>
+</html>

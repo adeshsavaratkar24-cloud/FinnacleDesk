@@ -31,6 +31,75 @@ Employees can ask Finance policy questions grounded in the company handbook, che
 
 ---
 
+## Architecture
+
+> See also the interactive standalone diagram in [`docs/architecture.html`](docs/architecture.html).
+
+```mermaid
+flowchart TD
+    subgraph Entry["1. Clients & HTTP Entry (127.0.0.1:8000)"]
+        UI["Employee Chat UI (ui/index.html)"]
+        API["FastAPI Server (main.py)"]
+        CLI["CLI Tools (ask.py / check.py)"]
+        APAGES["Approval Pages (approval_pages.py)"]
+        MGR["Manager Browser / CLI (/manager, /approve)"]
+    end
+
+    subgraph Core["2. Desk Pipeline, Guard & Deterministic Rules"]
+        GUARD["Privacy Guard (guard.py)"]
+        HANDLER["Message Handler (handler.py)"]
+        RFLOW["Receipt Flow (receipt_flow.py)"]
+        DECIDE["Decision & Approval Engine (claim_decision.py, claim_rules.py, approvals.py, links.py)"]
+    end
+
+    subgraph AI["3. AI Orchestration, MCP & Gemini Gateway"]
+        MCPR["MCP Runtime Bridge (mcp_runtime.py)"]
+        AGENT["LangGraph Agent (agent.py, model_tools.py)"]
+        MCPS["FastMCP Server (finnacle_mcp_server/server.py)"]
+        ROCR["Receipt Reader OCR (receipt_reader.py)"]
+        GEMINI["Gemini & MODEL_MODE (model_mode.py, gemini_client.py)"]
+    end
+
+    subgraph Data["4. Persistence, Index & Config"]
+        SQLITE[("SQLite Claims Store (data/claims.db)")]
+        CHROMA[("ChromaDB Index (chroma_data/)")]
+        HB["Handbook & Indexer (finance-policy.md, build_index.py)"]
+        CSV["Rule Card, Staff CSVs & APP_NOW"]
+        KEY["HMAC Signing Key (data/approval.key)"]
+    end
+
+    subgraph Verify["5. Offline Tests & Evals CI"]
+        TESTS["Unit & Integration Tests (tests/)"]
+        EVALS["Eval Harness (evals/scenarios.yaml, test_evals.py)"]
+        REC["Replay Recordings (evals/recordings/)"]
+    end
+
+    UI --> API --> HANDLER
+    CLI --> HANDLER
+    MGR --> APAGES --> DECIDE
+
+    HANDLER --> GUARD
+    HANDLER --> RFLOW --> DECIDE
+    RFLOW -->|manager_review| DECIDE
+    RFLOW --> ROCR --> GEMINI
+
+    HANDLER --> MCPR --> AGENT <--> MCPS
+    AGENT --> GEMINI
+    MCPS --> CHROMA
+    MCPS --> SQLITE
+    HB --> CHROMA
+
+    DECIDE --> SQLITE
+    DECIDE --> CSV
+    DECIDE --> KEY
+
+    TESTS -.-> HANDLER
+    EVALS --> REC
+    GEMINI <--> REC
+```
+
+---
+
 ## Prerequisites
 
 - **Python** `>= 3.12`
