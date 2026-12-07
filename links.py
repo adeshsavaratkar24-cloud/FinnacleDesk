@@ -14,7 +14,7 @@ import hmac
 import re
 import sqlite3
 
-TOKEN_PATTERN = re.compile(r"^(EXP-\d+)\.(approve|reject)\.(\d{1,12})\.([0-9a-f]{64})$")
+TOKEN = re.compile(r"(EXP-\d+)\.(approve|reject)\.(\d{1,12})\.([0-9a-f]{64})")
 
 
 def sign(payload: str, key: bytes) -> str:
@@ -37,16 +37,15 @@ def check_token(token: str, key: bytes, now: int) -> tuple[str, str, str]:
     claim_id and decision. Compare signatures with hmac.compare_digest, never with ==, so the
     time taken doesn't reveal how many characters matched.
     """
-    match = TOKEN_PATTERN.match(token or "")
+    match = TOKEN.fullmatch(token or "")
     if not match:
-        return ("invalid", "", "")
+        return "invalid", "", ""
     claim_id, decision, expiry, signature = match.groups()
-    expected = sign(f"{claim_id}.{decision}.{expiry}", key)
-    if not hmac.compare_digest(expected, signature):
-        return ("invalid", "", "")
+    if not hmac.compare_digest(sign(f"{claim_id}.{decision}.{expiry}", key), signature):
+        return "invalid", "", ""
     if now >= int(expiry):
-        return ("expired", claim_id, decision)
-    return ("ok", claim_id, decision)
+        return "expired", claim_id, decision
+    return "ok", claim_id, decision
 
 
 def record_decision(conn: sqlite3.Connection, claim_id: str, new_status: str) -> bool:
@@ -58,8 +57,7 @@ def record_decision(conn: sqlite3.Connection, claim_id: str, new_status: str) ->
     Don't commit: approvals.py runs this inside its own transaction.
     """
     cursor = conn.execute(
-        "UPDATE claims SET status = ?, decided_by = 'manager' "
-        "WHERE claim_id = ? AND status = 'manager_review'",
+        "UPDATE claims SET status = ?, decided_by = 'manager' WHERE claim_id = ? AND status = 'manager_review'",
         (new_status, claim_id),
     )
     return cursor.rowcount == 1
